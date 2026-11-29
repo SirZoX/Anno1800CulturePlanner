@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Gabinete de Colecciones</title>
+<title>Planificador de Anno 1800</title>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Alegreya+Sans+SC:wght@500;700&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap">
 <style>
 /* Layout: ledger-style tool — summary strip, tabbed views, expandable collection rows. Brass on harbour slate. */
@@ -108,6 +108,21 @@ tr.missing td:first-child { color: var(--warn); font-weight: 600; }
 .pill.retirar { background: var(--idleSoft); color: var(--idle); }
 .pill.colocar, .pill.completar { background: var(--okSoft); color: var(--ok); }
 .pill.construir { background: var(--warnSoft); color: var(--warn); }
+.pages { border-bottom: 0; gap: 8px; }
+.pages button { font-size: 1.15rem; border: 1px solid var(--line); border-radius: 8px; padding: 8px 18px; background: var(--surface); }
+.pages button[aria-selected="true"] { border-color: var(--brass); background: var(--brassSoft); color: var(--ink); }
+.page { display: grid; gap: 22px; }
+.order.cambiar { border-left: 3px solid var(--warn); }
+.order.mover { border-left: 3px solid var(--idle); }
+.pill.cambiar { background: var(--warnSoft); color: var(--warn); }
+.pill.mover, .pill.duplicado { background: var(--idleSoft); color: var(--idle); }
+.pill.ok { background: var(--okSoft); color: var(--ok); }
+.pill.sinEfecto { background: var(--warnSoft); color: var(--warn); }
+td.neg { color: var(--warn); font-weight: 600; }
+#view-stored th, #view-balance th { white-space: nowrap; }
+#view-stored td:nth-child(3) { min-width: 8em; }
+.spec { display: grid; gap: 1px; padding: 4px 0; }
+.spec small { color: var(--muted); font-size: .8rem; }
 .ghost { font: inherit; font-size: .85rem; background: none; border: 1px solid var(--line); color: var(--muted); border-radius: 6px; padding: 4px 10px; cursor: pointer; }
 @media (prefers-reduced-motion: no-preference) { details.set[open] .body { animation: fade .15s ease-out; } @keyframes fade { from { opacity: .4; } } }
 @media (max-width: 560px) { .right { grid-row: auto; grid-column: 1; } details.set > summary { grid-template-columns: minmax(0, 1fr); } }
@@ -117,9 +132,14 @@ tr.missing td:first-child { color: var(--warn); font-weight: 600; }
 <div class="refresh" id="refresh" title="Próxima comprobación de partidas"><i id="refreshBar"></i></div>
 <div class="wrap">
   <header>
-    <h1>Gabinete de <span>Colecciones</span></h1>
-    <div class="sub">Partida <code id="saveName"></code> · zoológicos, museos y jardines botánicos de tus islas</div>
+    <h1>Planificador de <span>Anno 1800</span></h1>
+    <div class="sub">Partida <code id="saveName"></code></div>
   </header>
+  <nav class="pages" role="tablist" id="pages">
+    <button role="tab" data-page="culture" aria-selected="true">Cultura</button>
+    <button role="tab" data-page="production" aria-selected="false">Producción</button>
+  </nav>
+  <div id="page-culture" class="page">
   <div class="topRow">
   <section class="stats" id="stats"></section>
   <p class="note">El bonus de colección se activa solo con la colección <b>completa en un mismo edificio</b> y afecta a toda la isla. Las piezas sueltas o duplicadas suman su atractivo donde estén expuestas. Una misma colección completada en dos islas da el bonus en ambas.</p>
@@ -155,6 +175,45 @@ tr.missing td:first-child { color: var(--warn); font-weight: 600; }
   <section id="view-islands" hidden>
     <div class="islands" id="islandList"></div>
   </section>
+  </div>
+  </div>
+  </div>
+  <div id="page-production" class="page" hidden>
+  <div class="topRow">
+  <section class="stats" id="pStats"></section>
+  <p class="note">Especialistas de <b>sindicatos, ayuntamientos y capitanías</b>. Afectan a los edificios objetivo dentro de su radio, y el mismo especialista no se acumula dos veces sobre un edificio. La puntuación es el % de la producción o el consumo total de cada bien que ganas, <b>multiplicado hasta ×5 si ese bien está en déficit</b>. El radio se calcula sobre la huella aproximada de los edificios: revisa en el juego los marcados «en el borde».</p>
+  </div>
+  <div class="main">
+  <aside class="ordersCol list" aria-label="Órdenes de producción">
+    <h2 class="colTitle">Órdenes</h2>
+    <div class="filters"><span class="count" id="pOrderCount"></span><button type="button" id="pResetOrders" class="ghost">Desmarcar todo</button></div>
+    <ol class="orders" id="pOrderList"></ol>
+  </aside>
+  <div class="infoCol">
+  <nav role="tablist" id="pTabs">
+    <button role="tab" data-view="balance" aria-selected="true">Balance de bienes</button>
+    <button role="tab" data-view="holders" aria-selected="false">Especialistas colocados</button>
+    <button role="tab" data-view="stored" aria-selected="false">Almacén</button>
+  </nav>
+  <section id="view-balance" class="list">
+    <div class="filters">
+      <select id="bMode" aria-label="Filtro"><option value="deficit">Solo déficits</option><option value="">Todos los bienes</option></select>
+      <input id="bText" type="search" placeholder="Buscar bien…" aria-label="Buscar bien">
+      <span class="count" id="bCount"></span>
+    </div>
+    <div class="scroll"><table><thead><tr><th>Bien</th><th>Producción/min</th><th>Consumo/min</th><th>Balance</th><th>Cubierto</th><th>Stock</th><th>Isla con más déficit</th></tr></thead><tbody id="balanceRows"></tbody></table></div>
+  </section>
+  <section id="view-holders" hidden>
+    <div class="islands" id="holderList"></div>
+  </section>
+  <section id="view-stored" hidden>
+    <div class="filters" style="margin-bottom:10px">
+      <select id="stType" aria-label="Edificio"><option value="">Todos los edificios</option></select>
+      <span class="count" id="storedCount"></span>
+    </div>
+    <div class="scroll"><table><thead><tr><th>Especialista</th><th>Efecto</th><th>Ahora en</th><th>Mejor destino</th><th>Puntuación</th></tr></thead><tbody id="storedRows"></tbody></table></div>
+  </section>
+  </div>
   </div>
   </div>
 </div>
@@ -230,34 +289,87 @@ tabs.addEventListener('click', e => {
   for (const b of tabs.querySelectorAll('button')) b.setAttribute('aria-selected', String(b === btn));
   for (const v of ['sets', 'spares', 'islands']) document.getElementById('view-' + v).hidden = v !== btn.dataset.view;
 });
+pTabs.addEventListener('click', e => {
+  const btn = e.target.closest('button[data-view]');
+  if (!btn) return;
+  for (const b of pTabs.querySelectorAll('button')) b.setAttribute('aria-selected', String(b === btn));
+  for (const v of ['balance', 'holders', 'stored']) document.getElementById('view-' + v).hidden = v !== btn.dataset.view;
+});
+function showPage(page) {
+  for (const b of pages.querySelectorAll('button')) b.setAttribute('aria-selected', String(b.dataset.page === page));
+  for (const p of ['culture', 'production']) document.getElementById('page-' + p).hidden = p !== page;
+  try { localStorage.setItem('page', page); } catch (e) {}
+}
+pages.addEventListener('click', e => { const btn = e.target.closest('button[data-page]'); if (btn) showPage(btn.dataset.page); });
+let savedPage = 'culture';
+try { savedPage = localStorage.getItem('page') || 'culture'; } catch (e) {}
+showPage(savedPage);
 for (const el of [fType, fStatus]) el.addEventListener('change', renderSets);
 fText.addEventListener('input', renderSets);
 sType.addEventListener('change', renderSpares);
-const kindText = { completar: 'Completar', colocar: 'Colocar', retirar: 'Retirar', construir: 'Construir' };
+const kindText = { completar: 'Completar', colocar: 'Colocar', retirar: 'Retirar', construir: 'Construir', cambiar: 'Cambiar', mover: 'Mover' };
 // Orders marked as done are remembered by content (not by save) and hidden from the next reload on.
 const doneKey = 'doneOrders';
 const orderKey = o => o.kind + '|' + o.text;
+const production = data.production || { orders: [], holders: [], stored: [], balance: [], stats: {} };
 let done = new Set();
 try { done = new Set(JSON.parse(localStorage.getItem(doneKey) || '[]')); } catch (e) {}
-const currentKeys = new Set(data.orders.map(orderKey));
+const currentKeys = new Set(data.orders.concat(production.orders).map(orderKey));
 done = new Set([...done].filter(k => currentKeys.has(k)));  // forget orders the new save no longer needs
 const hiddenAtLoad = new Set(done);
-let showHidden = false;
 function saveDone() { try { localStorage.setItem(doneKey, JSON.stringify([...done])); } catch (e) {} }
 saveDone();
-function renderOrders() {
-  const visible = data.orders.filter(o => showHidden || !hiddenAtLoad.has(orderKey(o)));
-  orderList.innerHTML = visible.map(o => { const k = orderKey(o), d = done.has(k); return `<li class="order ${o.kind}${d ? ' done' : ''}">
-    <input type="checkbox" id="ord${o.n}" data-key="${esc(k)}" ${d ? 'checked' : ''}>
-    <label for="ord${o.n}"><span class="pill kind ${o.kind}">${kindText[o.kind] || o.kind}</span> <span class="otext">${esc(o.text)}</span>
-    <span class="oreason">${esc(o.reason)}</span></label></li>`; }).join('') || '<p class="empty">No quedan movimientos pendientes.</p>';
-  const pending = data.orders.filter(o => !done.has(orderKey(o))).length;
-  orderCount.textContent = `${pending} pendientes · ejecútalas en orden`;
-  resetOrders.hidden = hiddenAtLoad.size === 0;
-  resetOrders.textContent = showHidden ? 'Ocultar hechas' : `Mostrar hechas (${hiddenAtLoad.size})`;
+function orderPanel(orders, list, count, reset, idPrefix) {
+  let showHidden = false;
+  const hiddenHere = orders.filter(o => hiddenAtLoad.has(orderKey(o))).length;
+  function render() {
+    const visible = orders.filter(o => showHidden || !hiddenAtLoad.has(orderKey(o)));
+    list.innerHTML = visible.map(o => { const k = orderKey(o), d = done.has(k); return `<li class="order ${o.kind}${d ? ' done' : ''}">
+      <input type="checkbox" id="${idPrefix}${o.n}" data-key="${esc(k)}" ${d ? 'checked' : ''}>
+      <label for="${idPrefix}${o.n}"><span class="pill kind ${o.kind}">${kindText[o.kind] || o.kind}</span> <span class="otext">${esc(o.text)}</span>
+      <span class="oreason">${esc(o.reason)}</span></label></li>`; }).join('') || '<p class="empty">No quedan movimientos pendientes.</p>';
+    const pending = orders.filter(o => !done.has(orderKey(o))).length;
+    count.textContent = `${pending} pendientes · ejecútalas en orden`;
+    reset.hidden = hiddenHere === 0;
+    reset.textContent = showHidden ? 'Ocultar hechas' : `Mostrar hechas (${hiddenHere})`;
+  }
+  list.addEventListener('change', e => { const k = e.target.dataset.key; e.target.checked ? done.add(k) : done.delete(k); saveDone(); render(); });
+  reset.addEventListener('click', () => { showHidden = !showHidden; render(); });
+  return render;
 }
-orderList.addEventListener('change', e => { const k = e.target.dataset.key; e.target.checked ? done.add(k) : done.delete(k); saveDone(); renderOrders(); });
-resetOrders.addEventListener('click', () => { showHidden = !showHidden; renderOrders(); });
+const renderOrders = orderPanel(data.orders, orderList, orderCount, resetOrders, 'ord');
+const renderProductionOrders = orderPanel(production.orders, pOrderList, pOrderCount, pResetOrders, 'pord');
+const num = v => v == null ? '—' : Number(v).toLocaleString('es-ES', { maximumFractionDigits: 1 });
+const ps = production.stats;
+pStats.innerHTML = [[ps.placed, 'especialistas colocados'], [ps.useless, 'sin efecto o duplicados'], [ps.stored, 'en almacén'], [ps.free, 'huecos libres'], [ps.deficits, 'bienes en déficit']]
+  .map(([v, l]) => `<div class="stat"><b>${v ?? 0}</b><small>${l}</small></div>`).join('');
+function renderBalance() {
+  const q = bText.value.trim().toLowerCase();
+  const rows = production.balance.filter(r => (!bMode.value || r.net < -0.01) && (!q || r.product.toLowerCase().includes(q)));
+  bCount.textContent = `${rows.length} bienes`;
+  balanceRows.innerHTML = rows.map(r => `<tr><td>${esc(r.product)}</td><td class="num">${num(r.generation)}</td><td class="num">${num(r.consumption)}</td>
+    <td class="num ${r.net < -0.01 ? 'neg' : ''}">${r.net > 0 ? '+' : ''}${num(r.net)}</td><td class="num">${r.coverage == null ? '—' : r.coverage + '%'}</td><td class="num">${num(r.stock)}</td><td>${esc(r.worstIsland)}</td></tr>`).join('');
+}
+const specStatus = { ok: 'Activo', duplicado: 'Duplicado', 'sin efecto': 'Sin efecto' };
+function renderHolders() {
+  holderList.innerHTML = production.holders.map(i => `<article class="island">
+    <div><h2>${esc(i.name)}</h2><div class="sub">${esc(i.session)}</div></div>
+    ${i.buildings.map(b => `<div class="building"><div class="bHead"><span>${esc(b.label)}</span><span class="compass">${esc(b.direction)}${b.pos ? ` · ${Math.round(b.pos[0])}, ${Math.round(b.pos[1])}` : ''}</span></div>
+      <div class="sub">radio ${b.radius} · ${b.free} huecos libres</div>
+      ${b.items.map(it => `<div class="spec"><span><span class="pill ${it.status === 'sin efecto' ? 'sinEfecto' : it.status}">${specStatus[it.status]}</span> ${esc(it.name)}</span>
+        <small>${it.gain ? esc(it.gain) + ' · ' : ''}${it.count} edificios${it.edge ? ` (${it.edge} en el borde)` : ''}</small><small>${esc(it.effect)}</small></div>`).join('')}</div>`).join('')}
+  </article>`).join('') || '<p class="empty">No tienes sindicatos, ayuntamientos ni capitanías.</p>';
+}
+stType.insertAdjacentHTML('beforeend', [...new Set(production.stored.map(r => r.holder))].sort().map(t => `<option>${esc(t)}</option>`).join(''));
+function renderStored() {
+  const rows = production.stored.filter(r => !stType.value || r.holder === stType.value);
+  storedCount.textContent = `${rows.length} especialistas`;
+  storedRows.innerHTML = rows.map(r => `<tr><td>${esc(r.name)}<div class="sub">${esc(r.holder)}</div></td><td>${esc(r.effect)}<div class="sub">→ ${esc(r.targets)}</div></td><td>${esc(r.island)}</td>
+    <td>${r.best ? `<span class="arrow">→</span> ${esc(r.best)}` : '<span class="empty">ningún edificio tiene objetivos en su radio</span>'}</td><td class="num">${num(r.value)}</td></tr>`).join('');
+}
+bMode.addEventListener('change', renderBalance);
+bText.addEventListener('input', renderBalance);
+stType.addEventListener('change', renderStored);
 // Live reload: serve.py rewrites version.json on every check; the top bar shows time until the next one.
 let status = null;
 function pollStatus() {
@@ -282,6 +394,7 @@ pollStatus();
 setInterval(pollStatus, 2000);
 requestAnimationFrame(drawBar);
 renderOrders(); renderSets(); renderSpares(); renderIslands();
+renderProductionOrders(); renderBalance(); renderHolders(); renderStored();
 </script>
 </body>
 </html>

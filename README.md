@@ -2,7 +2,10 @@
 
 # Anno 1800 Culture Planner
 
-Reads your Anno 1800 savegame and the installed game data, then builds a local web page that tells you, step by step, where to place your **zoo, museum and botanical garden** items.
+Reads your Anno 1800 savegame and the installed game data, then builds a local web page with two tabs:
+
+- **Culture**: step-by-step orders to place your zoo, museum and botanical garden items.
+- **Production**: goods balance (production vs consumption) and where to place the specialists of your trade unions, town halls and harbour offices.
 
 ## Features
 
@@ -10,6 +13,8 @@ Reads your Anno 1800 savegame and the installed game data, then builds a local w
 - Detects completed and incomplete collections, duplicates and free slots per island.
 - Generates ordered move / swap / build actions that respect the available slots.
 - Labels buildings by compass position so you can find them on the map.
+- Reads the game's own production/consumption statistics to find goods in deficit.
+- Scores every specialist by the goods it adds to the buildings in its radius, weighted by deficit, and proposes place / swap / move orders.
 - Live mode: watches your saves folder and reloads the page whenever you save.
 
 ## Requirements
@@ -52,10 +57,11 @@ The executable is created at `dist/Anno1800CulturePlanner.exe`. The cache and th
 |---|---|
 | `rda.py` | RDA v2.2 archive reader (savegames and game data) |
 | `filedb.py` | FileDB v3 streaming reader |
-| `gameData.py` | Culture catalog from `assets.xml` + Spanish texts (cached) |
-| `saveReader.py` | Items, buildings, empty slots and positions per island |
+| `gameData.py` | Catalog from `assets.xml` + Spanish texts + building footprints (cached) |
+| `saveReader.py` | Items, specialists, buildings, positions and economy statistics per island |
 | `planner.py` | Collections analysis, building labels (compass), placement advice |
 | `orders.py` | Simulated, ordered move/swap/build orders respecting free slots |
+| `production.py` | Goods balance, specialist effects in radius, placement orders |
 | `annoCulture.py` | Builds `informe.html` from `template.html` |
 | `serve.py` | Local server + save watcher (`version.json` drives page reload) |
 
@@ -65,6 +71,10 @@ The executable is created at `dist/Anno1800CulturePlanner.exe`. The cache and th
 - Player islands are those with owner id 0.
 - Collection bonus requires the full set in one building; partial sets only add item attractiveness.
 - Items carried on ships are not read.
+- Specialist radius is measured between building footprints (from `.ifo` files); buildings within 2 tiles of the edge are flagged.
+- The same specialist does not stack twice on one building.
+- Specialists with effects that are not measured in goods (workforce, maintenance, happiness...) are never proposed for replacement.
+- Goods balance uses the latest statistics snapshot of the save, summed over all player islands.
 - Item names are shown in Spanish.
 
 ## Disclaimer

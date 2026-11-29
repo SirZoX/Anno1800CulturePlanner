@@ -28,19 +28,28 @@ def readEntries(path):
             if not flags & 8:
                 for i in range(numFiles):
                     e = raw[i * 560:(i + 1) * 560]
-                    name = e[:520].decode('utf-16-le').split('\0')[0]
+                    name = e[:520].decode('utf-16-le', 'replace').split('\0')[0]
                     offset, comp, size = struct.unpack_from('<QQQ', e, 520)
                     yield name, offset, comp, size, flags
             blockOffset = nextBlock
 
 
-def readFile(path, wanted):
-    for name, offset, comp, size, flags in readEntries(path):
-        if name == wanted:
-            if flags & 4:
-                raise NotImplementedError('memory resident block')
-            with open(path, 'rb') as f:
+def readFiles(path, wanted):
+    """Return {name: bytes} for the wanted names found in one archive (single directory scan)."""
+    found = {}
+    with open(path, 'rb') as f:
+        for name, offset, comp, size, flags in readEntries(path):
+            if name in wanted and name not in found:
+                if flags & 4:
+                    raise NotImplementedError('memory resident block')
                 f.seek(offset)
                 raw = f.read(comp)
-            return zlib.decompress(raw) if flags & 1 else raw
-    raise KeyError(wanted)
+                found[name] = zlib.decompress(raw) if flags & 1 else raw
+    return found
+
+
+def readFile(path, wanted):
+    found = readFiles(path, {wanted})
+    if wanted not in found:
+        raise KeyError(wanted)
+    return found[wanted]

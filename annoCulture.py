@@ -13,6 +13,7 @@ import webbrowser
 
 import gameData
 import planner
+import production
 import saveReader
 
 DEFAULT_GAME = 'C:/Program Files (x86)/Ubisoft/Ubisoft Game Launcher/games/Anno 1800'
@@ -36,8 +37,9 @@ def loadCatalog(gameDir=DEFAULT_GAME):
 def generate(catalog, savePath, out=DEFAULT_OUT):
     """Build the page for a savegame. Returns the version string written to version.json."""
     slotGuids = {m['slot'] for m in catalog['modules'].values() if m.get('slot')}
-    save = saveReader.readSave(savePath, {int(g) for g in catalog['items']}, {int(g) for g in catalog['buildings']}, slotGuids)
+    save = saveReader.readSave(savePath, {int(g) for g in catalog['items']}, {int(g) for g in catalog['buildings']}, slotGuids, {int(g) for g in catalog['specialists']}, production.trackedGuids(catalog))
     model = planner.Planner(catalog, save).model(os.path.basename(savePath))
+    model['production'] = production.ProductionPlanner(catalog, save).model()
     savedAt = datetime.datetime.fromtimestamp(os.path.getmtime(savePath))
     model['version'] = '%s@%d' % (os.path.basename(savePath), os.path.getmtime(savePath))
     model['savedAt'] = savedAt.strftime('%d/%m %H:%M')

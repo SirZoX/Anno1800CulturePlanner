@@ -141,7 +141,7 @@ class Planner:
     # ---------- loading ----------
     def loadIslands(self, save):
         islands = []
-        for session in save:
+        for session in save['sessions']:
             region = SESSION_REGIONS.get(session['session'])
             for areaId, info in session['areaInfo'].items():
                 area = session['areas'].get(areaId)
