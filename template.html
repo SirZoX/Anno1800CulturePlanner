@@ -73,6 +73,8 @@ table { border-collapse: collapse; width: 100%; font-size: .88rem; }
 th { text-align: left; font-weight: 600; color: var(--muted); font-size: .75rem; text-transform: uppercase; letter-spacing: .05em; border-bottom: 1px solid var(--line); padding: 6px 8px; }
 td { border-bottom: 1px solid var(--line); padding: 6px 8px; vertical-align: top; }
 td.num { font-family: var(--fontMono); font-variant-numeric: tabular-nums; text-align: right; }
+th.num { text-align: right; }
+th.num, td.num { width: 1%; white-space: nowrap; }
 tr.missing td:first-child { color: var(--warn); font-weight: 600; }
 .move { font-size: .88rem; }
 .move b { color: var(--brass); }
@@ -170,7 +172,7 @@ td.neg { color: var(--warn); font-weight: 600; }
       <select id="sType" aria-label="Tipo de edificio"><option value="">Todos los edificios</option></select>
       <span class="count" id="spareCount"></span>
     </div>
-    <div class="scroll"><table><thead><tr><th>Pieza</th><th>Colección</th><th>Atractivo</th><th>Ahora en</th><th>Mejor destino</th><th>Por qué</th></tr></thead><tbody id="spareRows"></tbody></table></div>
+    <div class="scroll"><table><thead><tr><th>Pieza</th><th>Colección</th><th class="num">Atractivo</th><th>Ahora en</th><th>Mejor destino</th><th>Por qué</th></tr></thead><tbody id="spareRows"></tbody></table></div>
   </section>
   <section id="view-islands" hidden>
     <div class="islands" id="islandList"></div>
@@ -201,7 +203,7 @@ td.neg { color: var(--warn); font-weight: 600; }
       <input id="bText" type="search" placeholder="Buscar bien…" aria-label="Buscar bien">
       <span class="count" id="bCount"></span>
     </div>
-    <div class="scroll"><table><thead><tr><th>Bien</th><th>Producción/min</th><th>Consumo/min</th><th>Balance</th><th>Cubierto</th><th>Stock</th><th>Isla con más déficit</th></tr></thead><tbody id="balanceRows"></tbody></table></div>
+    <div class="scroll"><table><thead><tr><th>Bien</th><th class="num">Producción/min</th><th class="num">Consumo/min</th><th class="num">Balance</th><th class="num">Cubierto</th><th class="num">Stock</th><th>Isla con más déficit</th></tr></thead><tbody id="balanceRows"></tbody></table></div>
   </section>
   <section id="view-holders" hidden>
     <div class="islands" id="holderList"></div>
@@ -211,7 +213,7 @@ td.neg { color: var(--warn); font-weight: 600; }
       <select id="stType" aria-label="Edificio"><option value="">Todos los edificios</option></select>
       <span class="count" id="storedCount"></span>
     </div>
-    <div class="scroll"><table><thead><tr><th>Especialista</th><th>Efecto</th><th>Ahora en</th><th>Mejor destino</th><th>Puntuación</th></tr></thead><tbody id="storedRows"></tbody></table></div>
+    <div class="scroll"><table><thead><tr><th>Especialista</th><th>Efecto</th><th>Ahora en</th><th>Mejor destino</th><th class="num">Puntuación</th></tr></thead><tbody id="storedRows"></tbody></table></div>
   </section>
   </div>
   </div>
@@ -253,10 +255,10 @@ function renderSets() {
     </summary><div class="body">
       <div class="effect"><b>Bonus:</b> ${esc(s.effect)} <em>→ ${esc(s.targets)}</em></div>
       ${plans ? `<div><h3>Movimientos para completarla</h3>${plans}</div>` : ''}
-      <div class="scroll"><h3>Piezas</h3><table><thead><tr><th>Pieza</th><th>Tienes</th><th>Dónde</th></tr></thead><tbody>
+      <div class="scroll"><h3>Piezas</h3><table><thead><tr><th>Pieza</th><th class="num">Tienes</th><th>Dónde</th></tr></thead><tbody>
         ${s.pieces.map(p => `<tr class="${p.owned ? '' : 'missing'}"><td>${esc(p.name)}</td><td class="num">${p.owned}</td><td>${p.locations.length ? p.locations.map(esc).join(', ') : 'te falta'}</td></tr>`).join('')}
       </tbody></table></div>
-      <div class="scroll"><h3>Mejores ubicaciones</h3><table><thead><tr><th>Edificio / isla</th><th>Piezas allí</th><th>Edificios que se benefician</th></tr></thead><tbody>${hosts || '<tr><td colspan="3" class="empty">Sin islas candidatas</td></tr>'}</tbody></table></div>
+      <div class="scroll"><h3>Mejores ubicaciones</h3><table><thead><tr><th>Edificio / isla</th><th class="num">Piezas allí</th><th class="num">Edificios que se benefician</th></tr></thead><tbody>${hosts || '<tr><td colspan="3" class="empty">Sin islas candidatas</td></tr>'}</tbody></table></div>
     </div></details>`;
   }).join('') || '<p class="empty">Ninguna colección coincide con el filtro.</p>';
 }
@@ -345,7 +347,7 @@ pStats.innerHTML = [[ps.placed, 'especialistas colocados'], [ps.useless, 'sin ef
   .map(([v, l]) => `<div class="stat"><b>${v ?? 0}</b><small>${l}</small></div>`).join('');
 function renderBalance() {
   const q = bText.value.trim().toLowerCase();
-  const rows = production.balance.filter(r => (!bMode.value || r.net < -0.01) && (!q || r.product.toLowerCase().includes(q)));
+  const rows = production.balance.filter(r => (!bMode.value || r.net < -0.01) && (!q || r.product.toLowerCase().includes(q))).sort((a, b) => a.net - b.net);
   bCount.textContent = `${rows.length} bienes`;
   balanceRows.innerHTML = rows.map(r => `<tr><td>${esc(r.product)}</td><td class="num">${num(r.generation)}</td><td class="num">${num(r.consumption)}</td>
     <td class="num ${r.net < -0.01 ? 'neg' : ''}">${r.net > 0 ? '+' : ''}${num(r.net)}</td><td class="num">${r.coverage == null ? '—' : r.coverage + '%'}</td><td class="num">${num(r.stock)}</td><td>${esc(r.worstIsland)}</td></tr>`).join('');
