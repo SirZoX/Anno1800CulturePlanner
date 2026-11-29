@@ -1,13 +1,25 @@
-# Anno 1800 culture planner
+<p align="center"><img src="icon.ico" width="96" alt="icon"></p>
 
-Reads your Anno 1800 savegame and the installed game data, and builds a local web page with
-ordered actions to place zoo, museum and botanical garden items (collections, duplicates, free slots).
+# Anno 1800 Culture Planner
 
-Requirements: Python 3.10+ (no external packages) and Anno 1800 installed.
+Reads your Anno 1800 savegame and the installed game data, then builds a local web page that tells you, step by step, where to place your **zoo, museum and botanical garden** items.
+
+## Features
+
+- Reads savegames (`.a7s`) and game assets directly — no mods, no external packages.
+- Detects completed and incomplete collections, duplicates and free slots per island.
+- Generates ordered move / swap / build actions that respect the available slots.
+- Labels buildings by compass position so you can find them on the map.
+- Live mode: watches your saves folder and reloads the page whenever you save.
+
+## Requirements
+
+- Windows with Anno 1800 installed (Ubisoft Connect path by default).
+- Python 3.10+ (only to run from source).
 
 ## Usage
 
-Live mode (watches your saves and the page reloads itself):
+Live mode (recommended):
 
 ```
 python serve.py
@@ -21,9 +33,18 @@ One-shot:
 python annoCulture.py [path/to/save.a7s] [--open]
 ```
 
-By default it uses the newest save under `Documents/Anno 1800/accounts/*/*/`.
-Game path defaults to the Ubisoft Connect location; override with `--game` in `annoCulture.py`.
-The first run extracts the game catalog into `cache/catalog.json`; delete it after a game update.
+- By default the newest save under `Documents/Anno 1800/accounts/*/*/` is used.
+- Override the game path with `--game` in `annoCulture.py`.
+- The first run extracts the game catalog into `cache/catalog.json`; delete it after a game update.
+
+## Standalone executable
+
+```
+python -m pip install pyinstaller
+python -m PyInstaller --onefile --icon icon.ico --add-data "template.html;." --name Anno1800CulturePlanner serve.py
+```
+
+The executable is created at `dist/Anno1800CulturePlanner.exe`. The cache and the generated page are written next to it.
 
 ## Modules
 
@@ -44,3 +65,8 @@ The first run extracts the game catalog into `cache/catalog.json`; delete it aft
 - Player islands are those with owner id 0.
 - Collection bonus requires the full set in one building; partial sets only add item attractiveness.
 - Items carried on ships are not read.
+- Item names are shown in Spanish.
+
+## Disclaimer
+
+Fan-made tool, not affiliated with or endorsed by Ubisoft. Anno is a trademark of Ubisoft Entertainment.
