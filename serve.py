@@ -25,9 +25,15 @@ class QuietHandler(http.server.SimpleHTTPRequestHandler):
         super().end_headers()
 
 
+class ExclusiveServer(http.server.ThreadingHTTPServer):
+    # On Windows SO_REUSEADDR lets a second instance bind the same busy port silently.
+    allow_reuse_address = False
+    allow_reuse_port = False
+
+
 def startServer(port):
     handler = functools.partial(QuietHandler, directory=annoCulture.HERE)
-    server = http.server.ThreadingHTTPServer(('127.0.0.1', port), handler)
+    server = ExclusiveServer(('127.0.0.1', port), handler)
     threading.Thread(target=server.serve_forever, daemon=True).start()
     return server
 
@@ -66,14 +72,32 @@ def watch(interval):
         time.sleep(interval)
 
 
+LOADING_PAGE = '<!doctype html><meta charset="utf-8"><meta http-equiv="refresh" content="3"><title>Anno 1800 Culture Planner</title><p style="font-family:sans-serif">Reading game data and savegame, please wait…</p>'
+
+
+def writeLoadingPage():
+    """Placeholder shown until the first report is generated (the catalog extraction can take a while)."""
+    path = annoCulture.DEFAULT_OUT
+    if not os.path.exists(path):
+        with open(path, 'w', encoding='utf-8') as f:
+            f.write(LOADING_PAGE)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--port', type=int, default=8765)
     parser.add_argument('--interval', type=float, default=10)
     parser.add_argument('--no-open', action='store_true')
     args = parser.parse_args()
-    startServer(args.port)
     url = 'http://127.0.0.1:%d/informe.html' % args.port
+    try:
+        startServer(args.port)
+    except OSError:
+        print('Port', args.port, 'is busy: the planner is probably already running. Opening', url, flush=True)
+        if not args.no_open:
+            webbrowser.open(url)
+        return
+    writeLoadingPage()
     print('Serving', url, '- watching saves every', args.interval, 's (Ctrl+C to stop)', flush=True)
     if not args.no_open:
         webbrowser.open(url)
@@ -84,4 +108,9 @@ def main():
 
 
 if __name__ == '__main__':
-    main()
+    try:
+        main()
+    except Exception:
+        traceback.print_exc()
+        if annoCulture.frozen:
+            input('Press Enter to close...')
