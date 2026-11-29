@@ -1,0 +1,287 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Gabinete de Colecciones</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Alegreya+Sans+SC:wght@500;700&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<style>
+/* Layout: ledger-style tool — summary strip, tabbed views, expandable collection rows. Brass on harbour slate. */
+:root {
+  --bg: #f3f4f6; --surface: #ffffff; --ink: #1d2733; --muted: #5d6b7a; --line: #d6dbe2;
+  --brass: #a06d12; --brassSoft: #f4e7cc;
+  --ok: #2f7d4f; --okSoft: #dcefe3; --warn: #a35d00; --warnSoft: #fbe8cc; --idle: #66717d; --idleSoft: #e6e9ee;
+  --fontDisplay: 'Alegreya Sans SC', 'Trebuchet MS', sans-serif;
+  --fontBody: 'IBM Plex Sans', 'Segoe UI', system-ui, sans-serif;
+  --fontMono: 'IBM Plex Mono', Consolas, monospace;
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --bg: #12171d; --surface: #1a2129; --ink: #e4e8ed; --muted: #97a3b0; --line: #2c3641;
+  --brass: #d9a441; --brassSoft: #3a2f1a; --ok: #6cc28f; --okSoft: #1d3527; --warn: #f0a94a; --warnSoft: #3d2c14; --idle: #a2acb7; --idleSoft: #262e37; color-scheme: dark } }
+:root[data-theme="dark"] {
+  --bg: #12171d; --surface: #1a2129; --ink: #e4e8ed; --muted: #97a3b0; --line: #2c3641;
+  --brass: #d9a441; --brassSoft: #3a2f1a; --ok: #6cc28f; --okSoft: #1d3527; --warn: #f0a94a; --warnSoft: #3d2c14; --idle: #a2acb7; --idleSoft: #262e37; color-scheme: dark }
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+.refresh { position: fixed; top: 0; left: 0; right: 0; height: calc(2px + env(safe-area-inset-top, 0px)); padding-top: env(safe-area-inset-top, 0px); z-index: 20; pointer-events: none; }
+.refresh i { display: block; height: 2px; width: 0; background: var(--brass); }
+.refresh.processing i { width: 100% !important; animation: pulse 1s ease-in-out infinite alternate; }
+@keyframes pulse { from { opacity: .25; } to { opacity: 1; } }
+html { padding-top: env(safe-area-inset-top, 0px); padding-bottom: env(safe-area-inset-bottom, 0px); }
+body { margin: 0; background: var(--bg); color: var(--ink); font: 15px/1.5 var(--fontBody); }
+.wrap { margin: 0; padding-block: 28px 64px; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); display: grid; gap: 22px; }
+header { display: grid; gap: 6px; }
+h1 { font: 700 2rem/1.1 var(--fontDisplay); letter-spacing: .02em; margin: 0; text-wrap: balance; }
+h1 span { color: var(--brass); }
+.sub { color: var(--muted); font-size: .9rem; }
+.sub code { font-family: var(--fontMono); font-size: .85rem; }
+.topRow { display: flex; gap: 16px; align-items: stretch; flex-wrap: wrap; }
+.stats { display: flex; gap: 8px; flex-wrap: wrap; flex: 0 1 auto; align-content: flex-start; }
+.stat { background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: 12px 18px; display: grid; gap: 2px; flex: 0 0 auto; }
+.stat b { font: 500 1.5rem/1.1 var(--fontMono); font-variant-numeric: tabular-nums; }
+.stat small { color: var(--muted); text-transform: uppercase; letter-spacing: .06em; font-size: .68rem; white-space: nowrap; }
+.note { border-left: 3px solid var(--brass); background: var(--brassSoft); padding: 8px 12px; border-radius: 0 6px 6px 0; font-size: .85rem; margin: 0 0 0 auto; flex: 1 1 360px; max-width: 70ch; }
+nav { display: flex; gap: 4px; border-bottom: 1px solid var(--line); flex-wrap: wrap; }
+nav button { font: 700 1rem var(--fontDisplay); letter-spacing: .04em; background: none; border: 0; border-bottom: 3px solid transparent; color: var(--muted); padding: 8px 14px; cursor: pointer; }
+nav button[aria-selected="true"] { color: var(--ink); border-bottom-color: var(--brass); }
+button:focus-visible, select:focus-visible, input:focus-visible, summary:focus-visible { outline: 2px solid var(--brass); outline-offset: 2px; }
+.filters { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
+.filters select, .filters input { font: inherit; padding: 6px 10px; border: 1px solid var(--line); border-radius: 6px; background: var(--surface); color: var(--ink); }
+.filters input { flex: 1 1 200px; min-width: 0; }
+.count { color: var(--muted); font-size: .85rem; }
+.list { display: grid; gap: 8px; }
+details.set { background: var(--surface); border: 1px solid var(--line); border-radius: 8px; }
+details.set > summary { list-style: none; cursor: pointer; padding: 12px 16px; display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 16px; align-items: center; }
+details.set > summary::-webkit-details-marker { display: none; }
+.setName { font-weight: 600; }
+.setMeta { color: var(--muted); font-size: .85rem; grid-column: 1; }
+.right { grid-row: 1 / span 2; grid-column: 2; display: flex; gap: 10px; align-items: center; }
+.bar { width: 90px; height: 6px; background: var(--idleSoft); border-radius: 3px; overflow: hidden; }
+.bar i { display: block; height: 100%; background: var(--brass); }
+.pill { font-size: .72rem; text-transform: uppercase; letter-spacing: .06em; padding: 2px 8px; border-radius: 99px; font-weight: 600; white-space: nowrap; }
+.pill.activa { background: var(--okSoft); color: var(--ok); }
+.pill.completable { background: var(--warnSoft); color: var(--warn); }
+.pill.parcial { background: var(--idleSoft); color: var(--idle); }
+.body { padding: 0 16px 16px; display: grid; gap: 14px; border-top: 1px solid var(--line); padding-top: 14px; }
+.effect { font-size: .92rem; }
+.effect em { color: var(--muted); font-style: normal; }
+h3 { font: 700 .95rem var(--fontDisplay); letter-spacing: .05em; margin: 0 0 6px; color: var(--muted); }
+.scroll { min-width: 0; }
+td, th { overflow-wrap: anywhere; }
+table { border-collapse: collapse; width: 100%; font-size: .88rem; }
+th { text-align: left; font-weight: 600; color: var(--muted); font-size: .75rem; text-transform: uppercase; letter-spacing: .05em; border-bottom: 1px solid var(--line); padding: 6px 8px; }
+td { border-bottom: 1px solid var(--line); padding: 6px 8px; vertical-align: top; }
+td.num { font-family: var(--fontMono); font-variant-numeric: tabular-nums; text-align: right; }
+tr.missing td:first-child { color: var(--warn); font-weight: 600; }
+.move { font-size: .88rem; }
+.move b { color: var(--brass); }
+.islands { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 14px; }
+.island { background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: 14px 16px; display: grid; gap: 10px; align-content: start; min-width: 0; }
+.island h2 { font: 700 1.25rem var(--fontDisplay); margin: 0; }
+.building { border-top: 1px dashed var(--line); padding-top: 8px; }
+.bHead { display: flex; justify-content: space-between; gap: 8px; flex-wrap: wrap; font-weight: 600; }
+.compass { font: 500 .8rem var(--fontMono); color: var(--brass); }
+.chips { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 6px; }
+.chip { font-size: .78rem; background: var(--idleSoft); border-radius: 4px; padding: 1px 6px; }
+.chip.dup { background: var(--warnSoft); color: var(--warn); }
+.arrow { color: var(--brass); font-weight: 600; }
+.empty { color: var(--muted); font-style: italic; }
+.main { display: grid; grid-template-columns: minmax(340px, 2fr) minmax(0, 3fr); gap: 24px; align-items: start; }
+.ordersCol { align-content: start; min-width: 0; }
+.infoCol { display: grid; gap: 14px; min-width: 0; align-content: start; }
+.colTitle { font: 700 1.1rem var(--fontDisplay); letter-spacing: .04em; margin: 0; border-bottom: 3px solid var(--brass); padding-bottom: 6px; }
+@media (max-width: 900px) { .main { grid-template-columns: minmax(0, 1fr); } }
+.orders { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; counter-reset: ord; }
+.order { counter-increment: ord; display: grid; grid-template-columns: 2.2em auto minmax(0, 1fr); gap: 10px; align-items: start; background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: 10px 14px; }
+.order::before { content: counter(ord); font: 500 .95rem var(--fontMono); color: var(--muted); text-align: right; padding-top: 1px; }
+.order input { margin-top: 4px; accent-color: var(--brass); width: 16px; height: 16px; }
+.order label { display: grid; gap: 2px; cursor: pointer; min-width: 0; }
+.order .otext { font-weight: 500; }
+.order .oreason { color: var(--muted); font-size: .85rem; }
+.order.done { opacity: .5; }
+.order.done .otext { text-decoration: line-through; }
+.order.retirar { border-left: 3px solid var(--idle); }
+.order.colocar, .order.completar { border-left: 3px solid var(--ok); }
+.order.construir { border-left: 3px solid var(--warn); }
+.pill.kind { margin-right: 6px; }
+.pill.retirar { background: var(--idleSoft); color: var(--idle); }
+.pill.colocar, .pill.completar { background: var(--okSoft); color: var(--ok); }
+.pill.construir { background: var(--warnSoft); color: var(--warn); }
+.ghost { font: inherit; font-size: .85rem; background: none; border: 1px solid var(--line); color: var(--muted); border-radius: 6px; padding: 4px 10px; cursor: pointer; }
+@media (prefers-reduced-motion: no-preference) { details.set[open] .body { animation: fade .15s ease-out; } @keyframes fade { from { opacity: .4; } } }
+@media (max-width: 560px) { .right { grid-row: auto; grid-column: 1; } details.set > summary { grid-template-columns: minmax(0, 1fr); } }
+</style>
+</head>
+<body>
+<div class="refresh" id="refresh" title="Próxima comprobación de partidas"><i id="refreshBar"></i></div>
+<div class="wrap">
+  <header>
+    <h1>Gabinete de <span>Colecciones</span></h1>
+    <div class="sub">Partida <code id="saveName"></code> · zoológicos, museos y jardines botánicos de tus islas</div>
+  </header>
+  <div class="topRow">
+  <section class="stats" id="stats"></section>
+  <p class="note">El bonus de colección se activa solo con la colección <b>completa en un mismo edificio</b> y afecta a toda la isla. Las piezas sueltas o duplicadas suman su atractivo donde estén expuestas. Una misma colección completada en dos islas da el bonus en ambas.</p>
+  </div>
+  <div class="main">
+  <aside class="ordersCol list" aria-label="Órdenes">
+    <h2 class="colTitle">Órdenes</h2>
+    <div class="filters"><span class="count" id="orderCount"></span><button type="button" id="resetOrders" class="ghost">Desmarcar todo</button></div>
+    <ol class="orders" id="orderList"></ol>
+  </aside>
+  <div class="infoCol">
+  <nav role="tablist" id="tabs">
+    <button role="tab" data-view="sets" aria-selected="true">Colecciones</button>
+    <button role="tab" data-view="spares" aria-selected="false">Piezas sobrantes</button>
+    <button role="tab" data-view="islands" aria-selected="false">Islas y edificios</button>
+  </nav>
+  <section id="view-sets" class="list">
+    <div class="filters">
+      <select id="fType" aria-label="Tipo de edificio"><option value="">Todos los edificios</option></select>
+      <select id="fStatus" aria-label="Estado"><option value="">Todos los estados</option><option value="activa">Activas</option><option value="completable">Completables ya</option><option value="parcial">A medias</option></select>
+      <input id="fText" type="search" placeholder="Buscar colección o pieza…" aria-label="Buscar">
+      <span class="count" id="setCount"></span>
+    </div>
+    <div class="list" id="setList"></div>
+  </section>
+  <section id="view-spares" hidden>
+    <div class="filters" style="margin-bottom:10px">
+      <select id="sType" aria-label="Tipo de edificio"><option value="">Todos los edificios</option></select>
+      <span class="count" id="spareCount"></span>
+    </div>
+    <div class="scroll"><table><thead><tr><th>Pieza</th><th>Colección</th><th>Atractivo</th><th>Ahora en</th><th>Mejor destino</th><th>Por qué</th></tr></thead><tbody id="spareRows"></tbody></table></div>
+  </section>
+  <section id="view-islands" hidden>
+    <div class="islands" id="islandList"></div>
+  </section>
+  </div>
+  </div>
+</div>
+<script>
+const data = /*DATA*/null;
+const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const statusText = { activa: 'Activa', completable: 'Completable', parcial: 'A medias' };
+
+document.getElementById('saveName').textContent = data.save + (data.savedAt ? ' · guardada ' + data.savedAt : '');
+const placed = data.islands.reduce((n, i) => n + i.buildings.reduce((m, b) => m + b.items.length, 0), 0);
+const stored = data.islands.reduce((n, i) => n + i.stored.length, 0);
+const stats = [
+  [placed, 'piezas expuestas'], [stored, 'en almacén'],
+  [data.sets.filter(s => s.status === 'activa').length, 'colecciones activas'],
+  [data.sets.filter(s => s.status === 'completable').length, 'completables ya'],
+  [data.orders.filter(o => o.kind !== 'construir').length, 'órdenes de movimiento'],
+];
+document.getElementById('stats').innerHTML = stats.map(([v, l]) => `<div class="stat"><b>${v}</b><small>${l}</small></div>`).join('');
+
+const types = [...new Set(data.sets.map(s => s.type).concat(data.spares.map(s => s.type)))].sort();
+for (const id of ['fType', 'sType']) document.getElementById(id).insertAdjacentHTML('beforeend', types.map(t => `<option>${esc(t)}</option>`).join(''));
+
+function renderSets() {
+  const type = fType.value, status = fStatus.value, q = fText.value.trim().toLowerCase();
+  const rows = data.sets.filter(s => (!type || s.type === type) && (!status || s.status === status) &&
+    (!q || s.name.toLowerCase().includes(q) || s.pieces.some(p => p.name.toLowerCase().includes(q))));
+  rows.sort((a, b) => ['activa', 'completable', 'parcial'].indexOf(a.status) - ['activa', 'completable', 'parcial'].indexOf(b.status) || ownedRatio(b) - ownedRatio(a));
+  setCount.textContent = `${rows.length} de ${data.sets.length}`;
+  setList.innerHTML = rows.map(s => {
+    const have = s.pieces.filter(p => p.owned > 0).length;
+    const plans = s.plans.map(p => `<div class="move"><span class="arrow">→</span> Montar en <b>${esc(p.target)}</b> (${p.relevance} edificios afectados)${p.moves.length ? ': ' + p.moves.map(m => `<i>${esc(m.item)}</i> desde ${esc(m.from)}`).join('; ') : ''}</div>`).join('');
+    const hosts = s.hosts.map(h => `<tr><td>${esc(h.label)}</td><td class="num">${h.have}/${s.size}</td><td class="num">${h.relevance}</td></tr>`).join('');
+    return `<details class="set"><summary>
+      <span class="setName">${esc(s.name)}</span>
+      <span class="setMeta">${esc(s.type)} · ${have}/${s.size} piezas distintas${s.activeIn.length ? ' · activa en ' + s.activeIn.map(esc).join(', ') : ''}${s.extraCopies ? ` · ${s.extraCopies} copia(s) más posibles` : ''}</span>
+      <span class="right"><span class="bar"><i style="width:${Math.round(100 * have / s.size)}%"></i></span><span class="pill ${s.status}">${statusText[s.status]}</span></span>
+    </summary><div class="body">
+      <div class="effect"><b>Bonus:</b> ${esc(s.effect)} <em>→ ${esc(s.targets)}</em></div>
+      ${plans ? `<div><h3>Movimientos para completarla</h3>${plans}</div>` : ''}
+      <div class="scroll"><h3>Piezas</h3><table><thead><tr><th>Pieza</th><th>Tienes</th><th>Dónde</th></tr></thead><tbody>
+        ${s.pieces.map(p => `<tr class="${p.owned ? '' : 'missing'}"><td>${esc(p.name)}</td><td class="num">${p.owned}</td><td>${p.locations.length ? p.locations.map(esc).join(', ') : 'te falta'}</td></tr>`).join('')}
+      </tbody></table></div>
+      <div class="scroll"><h3>Mejores ubicaciones</h3><table><thead><tr><th>Edificio / isla</th><th>Piezas allí</th><th>Edificios que se benefician</th></tr></thead><tbody>${hosts || '<tr><td colspan="3" class="empty">Sin islas candidatas</td></tr>'}</tbody></table></div>
+    </div></details>`;
+  }).join('') || '<p class="empty">Ninguna colección coincide con el filtro.</p>';
+}
+const ownedRatio = s => s.pieces.filter(p => p.owned).length / s.size;
+
+function renderSpares() {
+  const type = sType.value;
+  const rows = data.spares.filter(s => !type || s.type === type);
+  spareCount.textContent = `${rows.length} piezas`;
+  spareRows.innerHTML = rows.map(s => `<tr><td>${esc(s.item)}</td><td>${esc(s.set) || '<span class="empty">sin colección</span>'}</td><td class="num">+${s.attractiveness}</td><td>${esc(s.from)}</td><td><span class="arrow">→</span> ${esc(s.to)}</td><td>${esc(s.reason)}</td></tr>`).join('');
+}
+
+function renderIslands() {
+  islandList.innerHTML = data.islands.map(i => `<article class="island">
+    <div><h2>${esc(i.name)}</h2><div class="sub">${esc(i.session)} · ${i.residents} residencias</div></div>
+    ${i.buildings.map(b => {
+      const seen = {};
+      b.items.forEach(it => seen[it.name] = (seen[it.name] || 0) + 1);
+      return `<div class="building"><div class="bHead"><span>${esc(b.label)}</span><span class="compass">${esc(b.direction)}${b.pos ? ` · ${Math.round(b.pos[0])}, ${Math.round(b.pos[1])}` : ''}</span></div>
+        <div class="sub">${b.items.length} piezas · ${b.free} huecos libres · +${b.attractiveness} atractivo</div>
+        <div class="chips">${Object.entries(seen).map(([n, c]) => `<span class="chip${c > 1 ? ' dup' : ''}">${esc(n)}${c > 1 ? ' ×' + c : ''}</span>`).join('')}</div></div>`;
+    }).join('') || '<p class="empty">Sin edificios de cultura</p>'}
+    ${i.stored.length ? `<div class="building"><div class="bHead"><span>Almacén</span></div><div class="chips">${i.stored.map(n => `<span class="chip">${esc(n)}</span>`).join('')}</div></div>` : ''}
+  </article>`).join('');
+}
+
+tabs.addEventListener('click', e => {
+  const btn = e.target.closest('button[data-view]');
+  if (!btn) return;
+  for (const b of tabs.querySelectorAll('button')) b.setAttribute('aria-selected', String(b === btn));
+  for (const v of ['sets', 'spares', 'islands']) document.getElementById('view-' + v).hidden = v !== btn.dataset.view;
+});
+for (const el of [fType, fStatus]) el.addEventListener('change', renderSets);
+fText.addEventListener('input', renderSets);
+sType.addEventListener('change', renderSpares);
+const kindText = { completar: 'Completar', colocar: 'Colocar', retirar: 'Retirar', construir: 'Construir' };
+// Orders marked as done are remembered by content (not by save) and hidden from the next reload on.
+const doneKey = 'doneOrders';
+const orderKey = o => o.kind + '|' + o.text;
+let done = new Set();
+try { done = new Set(JSON.parse(localStorage.getItem(doneKey) || '[]')); } catch (e) {}
+const currentKeys = new Set(data.orders.map(orderKey));
+done = new Set([...done].filter(k => currentKeys.has(k)));  // forget orders the new save no longer needs
+const hiddenAtLoad = new Set(done);
+let showHidden = false;
+function saveDone() { try { localStorage.setItem(doneKey, JSON.stringify([...done])); } catch (e) {} }
+saveDone();
+function renderOrders() {
+  const visible = data.orders.filter(o => showHidden || !hiddenAtLoad.has(orderKey(o)));
+  orderList.innerHTML = visible.map(o => { const k = orderKey(o), d = done.has(k); return `<li class="order ${o.kind}${d ? ' done' : ''}">
+    <input type="checkbox" id="ord${o.n}" data-key="${esc(k)}" ${d ? 'checked' : ''}>
+    <label for="ord${o.n}"><span class="pill kind ${o.kind}">${kindText[o.kind] || o.kind}</span> <span class="otext">${esc(o.text)}</span>
+    <span class="oreason">${esc(o.reason)}</span></label></li>`; }).join('') || '<p class="empty">No quedan movimientos pendientes.</p>';
+  const pending = data.orders.filter(o => !done.has(orderKey(o))).length;
+  orderCount.textContent = `${pending} pendientes · ejecútalas en orden`;
+  resetOrders.hidden = hiddenAtLoad.size === 0;
+  resetOrders.textContent = showHidden ? 'Ocultar hechas' : `Mostrar hechas (${hiddenAtLoad.size})`;
+}
+orderList.addEventListener('change', e => { const k = e.target.dataset.key; e.target.checked ? done.add(k) : done.delete(k); saveDone(); renderOrders(); });
+resetOrders.addEventListener('click', () => { showHidden = !showHidden; renderOrders(); });
+// Live reload: serve.py rewrites version.json on every check; the top bar shows time until the next one.
+let status = null;
+function pollStatus() {
+  fetch('version.json', { cache: 'no-store' }).then(r => r.ok ? r.json() : null).then(v => {
+    if (!v) return;
+    status = v;
+    if (v.version && data.version && v.version !== data.version) location.reload();
+  }).catch(() => { status = null; });
+}
+function drawBar() {
+  const bar = document.getElementById('refresh');
+  bar.hidden = !status;
+  if (status) {
+    bar.classList.toggle('processing', status.state === 'processing');
+    const elapsed = Date.now() / 1000 - status.checkedAt;
+    refreshBar.style.width = Math.min(100, 100 * elapsed / status.interval) + '%';
+    bar.title = status.state === 'processing' ? 'Procesando partida nueva…' : `Próxima comprobación en ${Math.max(0, Math.ceil(status.interval - elapsed))} s`;
+  }
+  requestAnimationFrame(drawBar);
+}
+pollStatus();
+setInterval(pollStatus, 2000);
+requestAnimationFrame(drawBar);
+renderOrders(); renderSets(); renderSpares(); renderIslands();
+</script>
+</body>
+</html>

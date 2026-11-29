@@ -1,0 +1,8 @@
+__pycache__/
+cache/
+informe.html
+version.json
+*.tmp
+build/
+dist/
+*.spec

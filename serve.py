@@ -1,0 +1,87 @@
+"""Live mode: serves the page on http://127.0.0.1:8765 and regenerates it whenever the game writes a new save.
+
+Usage: python serve.py [--port 8765] [--interval 10] [--no-open]
+The page polls version.json and reloads itself when a new save has been processed.
+"""
+import argparse
+import functools
+import http.server
+import json
+import os
+import threading
+import time
+import traceback
+import webbrowser
+
+import annoCulture
+
+
+class QuietHandler(http.server.SimpleHTTPRequestHandler):
+    def log_message(self, *args):
+        pass
+
+    def end_headers(self):
+        self.send_header('Cache-Control', 'no-store')
+        super().end_headers()
+
+
+def startServer(port):
+    handler = functools.partial(QuietHandler, directory=annoCulture.HERE)
+    server = http.server.ThreadingHTTPServer(('127.0.0.1', port), handler)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    return server
+
+
+def writeStatus(version, interval, state):
+    """version.json tells the page which save it shows and when the next check happens."""
+    path = os.path.join(annoCulture.HERE, 'version.json')
+    with open(path + '.tmp', 'w', encoding='utf-8') as f:
+        json.dump({'version': version, 'checkedAt': time.time(), 'interval': interval, 'state': state}, f)
+    os.replace(path + '.tmp', path)
+
+
+def watch(interval):
+    catalog = annoCulture.loadCatalog()
+    lastKey, pending, version = None, None, None
+    while True:
+        try:
+            path = annoCulture.newestSave()
+            if path:
+                key = (path, os.path.getmtime(path), os.path.getsize(path))
+                if key != lastKey:
+                    # Wait until the file stops changing (the game may still be writing it).
+                    settled = time.time() - key[1] > 2 * interval
+                    if pending == key or settled:
+                        print(time.strftime('%H:%M:%S'), 'processing', os.path.basename(path), flush=True)
+                        writeStatus(version, interval, 'processing')
+                        version = annoCulture.generate(catalog, path)
+                        print(time.strftime('%H:%M:%S'), 'page updated:', version, flush=True)
+                        lastKey, pending = key, None
+                    else:
+                        pending = key
+        except Exception:
+            traceback.print_exc()
+            pending = None
+        writeStatus(version, interval, 'waiting' if pending else 'idle')
+        time.sleep(interval)
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--port', type=int, default=8765)
+    parser.add_argument('--interval', type=float, default=10)
+    parser.add_argument('--no-open', action='store_true')
+    args = parser.parse_args()
+    startServer(args.port)
+    url = 'http://127.0.0.1:%d/informe.html' % args.port
+    print('Serving', url, '- watching saves every', args.interval, 's (Ctrl+C to stop)', flush=True)
+    if not args.no_open:
+        webbrowser.open(url)
+    try:
+        watch(args.interval)
+    except KeyboardInterrupt:
+        pass
+
+
+if __name__ == '__main__':
+    main()
