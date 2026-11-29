@@ -8,6 +8,7 @@ import functools
 import http.server
 import json
 import os
+import sys
 import threading
 import time
 import traceback
@@ -29,6 +30,11 @@ class ExclusiveServer(http.server.ThreadingHTTPServer):
     # On Windows SO_REUSEADDR lets a second instance bind the same busy port silently.
     allow_reuse_address = False
     allow_reuse_port = False
+
+    def handle_error(self, request, clientAddress):
+        # The browser aborting a download (reload, tab closed) is not an error worth printing.
+        if not isinstance(sys.exc_info()[1], ConnectionError):
+            super().handle_error(request, clientAddress)
 
 
 def startServer(port):

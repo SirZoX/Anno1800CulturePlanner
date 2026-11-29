@@ -245,7 +245,7 @@ class ProductionPlanner:
     def apply(self, action, pool):
         gain, kind, spec, h, other = action
         _, delta, count, edge = self.marginal(spec, h, exclude=other if kind == 'mover' else None, explain=True)
-        where = h['fullLabel']
+        where = self.placeText(h, other if kind == 'cambiar' else None)
         if kind == 'colocar':
             src = next(((s, i) for s, i in pool if s == spec and i is h['island']), None) or next((s, i) for s, i in pool if s == spec)
             pool.remove(src)
@@ -260,16 +260,23 @@ class ProductionPlanner:
             text = 'Cambiar %s por %s en %s' % (self.specName(other), self.specName(spec), where)
             origin = 'almacén de ' + src[1]['name']
         else:
+            origin = self.placeText(other, spec)
             self.cover(spec, other, -1)
             other['items'].remove(spec)
-            text = 'Mover %s de %s a %s' % (self.specName(spec), other['fullLabel'], where)
-            origin = other['fullLabel']
+            text = 'Mover %s de %s a %s' % (self.specName(spec), origin, where)
         h['items'].append(spec)
         self.cover(spec, h, 1)
         reason = '%s · %d edificios en radio%s · desde %s' % (self.deltaText(delta) or self.describe(spec), count, ' (%d en el borde)' % edge if edge else '', origin)
         return {'kind': kind, 'text': text, 'reason': reason, 'gain': round(gain, 1)}
 
     # ---------- texts ----------
+    def placeText(self, h, skip=None):
+        """Holder label plus the specialists already in it, so it can be told apart from its neighbours in game."""
+        others = list(h['items'])
+        if skip in others:
+            others.remove(skip)
+        return '%s (%s)' % (h['fullLabel'], 'con ' + '; '.join(self.specName(s) for s in others) if others else 'vacío')
+
     def deltaText(self, delta, limit=3):
         parts = []
         for product, v in sorted(delta.items(), key=lambda kv: -abs(kv[1]))[:limit]:
